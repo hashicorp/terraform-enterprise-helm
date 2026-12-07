@@ -205,6 +205,7 @@ securityContext: {}
     # runAsGroup: 3000
     # fsGroup: 2000
 
+# test
 # waitForDrain enables a 24-hour termination grace period and a preStop lifecycle
 # hook that runs `tfectl node drain` and polls `tfectl node tasks --json` until
 # the local node reports that it is safe to terminate.
