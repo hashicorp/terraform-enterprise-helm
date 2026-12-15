@@ -1,7 +1,7 @@
 name: Create or Update Tag
 
 permissions:
-  contents: write
+  contents: read
 
 on:
   workflow_dispatch:
@@ -25,21 +25,28 @@ jobs:
       TAG: ${{ github.event.inputs.tag }}
       RELEASE_BRANCH: ${{ github.event.inputs.release_branch }}
       SHA_VALUE: ${{ github.event.inputs.sha_value }}
-      GH_TOKEN: ${{ secrets.TFE_GITHUB_TOKEN }}
     steps:
       - name: Initial Setup Echo
         run: |
           echo "Tag to create or update: $TAG"
           echo "Release Branch: $RELEASE_BRANCH"
           echo "SHA Value: $SHA_VALUE"
+      # The tag push must use the App token: a GITHUB_TOKEN push would not trigger chart publishing.
+      - name: Create GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.TERRAFORM_ENTERPRISE_RELEASE_APP_ID }}
+          private-key: ${{ secrets.TERRAFORM_ENTERPRISE_RELEASE_APP_KEY }}
+          owner: hashicorp
+          repositories: terraform-enterprise-helm
+          permission-contents: write
+          permission-workflows: write
       - name: Checkout
         uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
         with:
           fetch-depth: 0
-      - name: Configure Git
-        run: |
-          git config --global url.'https://${{ secrets.TFE_GITHUB_TOKEN }}:@github.com'.insteadOf 'https://github.com'
-          git config --global user.email "team-tf-enterprise@hashicorp.com" && git config --global user.name "hc-tfe-release-bot"
+          token: ${{ steps.app-token.outputs.token }}
       - name: Get Target SHA
         id: get_sha
         run: |
@@ -83,6 +90,7 @@ jobs:
           fi
       - name: Create or Update Release Notes
         env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
           TAG_NEW_SHA: ${{ steps.get_sha.outputs.tag_new_sha }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
